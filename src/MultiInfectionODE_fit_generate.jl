@@ -115,12 +115,18 @@ function MultiInfectionODE_fit_generate(
     ## Posterior Sampling ------------------------------
     println("Sampling from posterior...")
     Random.seed!(seed)
+    # Identify stochastic variables
+    parameter_names = collect(keys(rand(Dict, my_model_fit)))
+    proposal_sd = 0.1
+    sampler = Gibbs(
+        (p => MH(reshape([proposal_sd^2], 1, 1)) for p in parameter_names)...
+    )
 
     timing[:posterior_sampling] = @elapsed begin
         if init_params === nothing
             samples = sample(
                 my_model_fit,
-                NUTS(),
+                sampler,
                 MCMCThreads(),
                 n_samples,
                 n_chains;
@@ -129,7 +135,7 @@ function MultiInfectionODE_fit_generate(
         else
             samples = sample(
                 my_model_fit,
-                NUTS(),
+                sampler,
                 MCMCThreads(),
                 n_samples,
                 n_chains;

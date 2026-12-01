@@ -18,25 +18,31 @@ A random walk prior model for Rₜ, where the log of Rₜ follows a random walk 
     log_R₁_prior = (mean = log(1.0), sd = 0.1),
     σ_Rₜ_prior = (mean = log(0.1), sd = 0.1)
 )
-    # Prelims-----------------------------
-     n_timebreaks = length(timebreaks)
-     # PRIORS-----------------------------
-     Rₜ_params_non_centered ~ MvNormal(zeros(n_timebreaks + 1), I) # +1 for σ
+    # Preliminaries -----------------------------
+    n_timebreaks = length(timebreaks)
 
-     # TRANSFORMATIONS-----------------------------
+    # Priors ------------------------------------
+    Rₜ_params_non_centered = Vector{Real}(undef, n_timebreaks + 1)
+
+    for j in eachindex(Rₜ_params_non_centered)
+        Rₜ_params_non_centered[j] ~ Normal()
+    end
+
+    # Transformations ---------------------------
     σ_Rₜ_non_centered = Rₜ_params_non_centered[1]
     Rₜ_init_non_centered = Rₜ_params_non_centered[2]
     Rₜ_steps_non_centered = Rₜ_params_non_centered[3:end]
-    R₁ = exp(log_R₁_prior.mean + log_R₁_prior.sd * Rₜ_init_non_centered)
-    σ_Rₜ = exp(σ_Rₜ_non_centered * σ_Rₜ_prior.sd + σ_Rₜ_prior.mean)
 
+    R₁ = exp(log_R₁_prior.mean + log_R₁_prior.sd * Rₜ_init_non_centered)
+    σ_Rₜ = exp(σ_Rₜ_prior.mean + σ_Rₜ_prior.sd * σ_Rₜ_non_centered)
     Rₜ_no_init = exp.(log(R₁) .+ cumsum(Rₜ_steps_non_centered) * σ_Rₜ)
     Rₜ = vcat(R₁, Rₜ_no_init)
-     return (
+
+    return (
         Rₜ = Rₜ,
         timebreaks = timebreaks,
         params = (
-            σ_Rₜ = σ_Rₜ
+            σ_Rₜ = σ_Rₜ,
         )
     )
 end
@@ -115,7 +121,6 @@ An integrated Brownian motion (IBM) based prior model for Rₜ, where the log of
     )
 end
 
-
 @model function Rₜ_ibm_prior_model_loop(
     timebreaks;
     log_R₁_prior = (mean = log(1.0), sd = 0.1),
@@ -125,32 +130,43 @@ end
 )
     n_timebreaks = length(timebreaks)
 
+    # PRIORS ------------------------------------
     σ_R₁_non_centered ~ Normal()
     σ_Rₜ_non_centered ~ Normal()
     log_R₁_non_centered ~ Normal()
     slope₁_non_centered ~ Normal()
 
-    Z₁ ~ filldist(Normal(), 2)
-    Z ~ filldist(Normal(), 2, n_timebreaks - 1)
+    Z₁ = Vector{Real}(undef, 2)
+    Z = Matrix{Real}(undef, 2, n_timebreaks - 1)
 
+    for j in 1:2
+        Z₁[j] ~ Normal()
+    end
+
+    for t in 1:(n_timebreaks - 1)
+        for j in 1:2
+            Z[j, t] ~ Normal()
+        end
+    end
+
+    # TRANSFORMATIONS ---------------------------
     σ_R₁ = exp(σ_R₁_prior.mean + σ_R₁_prior.sd * σ_R₁_non_centered)
     σ_Rₜ = exp(σ_Rₜ_prior.mean + σ_Rₜ_prior.sd * σ_Rₜ_non_centered)
     log_R₁ = log_R₁_prior.mean + log_R₁_prior.sd * log_R₁_non_centered
     log_R₁_prime = log_R₁_prime_prior.mean + log_R₁_prime_prior.sd * slope₁_non_centered
-
     μ₁ = [log_R₁_prime, log_R₁]
     L₁ = [
-        σ_R₁                zero(σ_R₁)
-        σ_R₁^3 / 2          σ_R₁^3 / (2 * sqrt(3))
+        σ_R₁          zero(σ_R₁)
+        σ_R₁^3 / 2    σ_R₁^3 / (2 * sqrt(3))
     ]
     z₁ = μ₁ + L₁ * Z₁
-
     L = [
-        σ_Rₜ                zero(σ_Rₜ)
-        σ_Rₜ^3 / 2          σ_Rₜ^3 / (2 * sqrt(3))
+        σ_Rₜ          zero(σ_Rₜ)
+        σ_Rₜ^3 / 2    σ_Rₜ^3 / (2 * sqrt(3))
     ]
     ε = L * Z
 
+    # IBM RECURSION -----------------------------
     log_Rₜ_prime = Vector{typeof(log_R₁)}(undef, n_timebreaks)
     log_Rₜ = Vector{typeof(log_R₁)}(undef, n_timebreaks)
 
@@ -160,13 +176,10 @@ end
     for t in 2:n_timebreaks
         ε1 = ε[1, t - 1]
         ε2 = ε[2, t - 1]
-
         log_Rₜ_prime[t] = log_Rₜ_prime[t - 1] + ε1
         log_Rₜ[t] = log_Rₜ[t - 1] + σ_Rₜ^2 * log_Rₜ_prime[t - 1] + ε2
     end
-
     Rₜ = exp.(log_Rₜ)
-
     return (
         Rₜ = Rₜ,
         timebreaks = timebreaks,
