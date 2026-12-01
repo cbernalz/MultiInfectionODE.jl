@@ -18,21 +18,23 @@ A random walk prior model for Rₜ, where the log of Rₜ follows a random walk 
     log_R₁_prior = (mean = log(1.0), sd = 0.1),
     σ_Rₜ_prior = (mean = log(0.1), sd = 0.1)
 )
-    # Preliminaries -----------------------------
+    # PRELIMINARIES -----------------------------
     n_timebreaks = length(timebreaks)
 
-    # Priors ------------------------------------
+    # PRIORS ------------------------------------
     Rₜ_params_non_centered = Vector{Real}(undef, n_timebreaks + 1)
 
     for j in eachindex(Rₜ_params_non_centered)
         Rₜ_params_non_centered[j] ~ Normal()
     end
 
-    # Transformations ---------------------------
+    # Convert to concrete numeric array
+    Rₜ_params_non_centered = identity.(Rₜ_params_non_centered)
+
+    # TRANSFORMATIONS ---------------------------
     σ_Rₜ_non_centered = Rₜ_params_non_centered[1]
     Rₜ_init_non_centered = Rₜ_params_non_centered[2]
     Rₜ_steps_non_centered = Rₜ_params_non_centered[3:end]
-
     R₁ = exp(log_R₁_prior.mean + log_R₁_prior.sd * Rₜ_init_non_centered)
     σ_Rₜ = exp(σ_Rₜ_prior.mean + σ_Rₜ_prior.sd * σ_Rₜ_non_centered)
     Rₜ_no_init = exp.(log(R₁) .+ cumsum(Rₜ_steps_non_centered) * σ_Rₜ)
@@ -128,6 +130,7 @@ end
     σ_Rₜ_prior = (mean = log(0.075), sd = 0.04),
     log_R₁_prime_prior = (mean = 0.0, sd = 0.01)
 )
+    # PRELIMINARIES -----------------------------
     n_timebreaks = length(timebreaks)
 
     # PRIORS ------------------------------------
@@ -149,21 +152,32 @@ end
         end
     end
 
+    # Convert to concrete numeric arrays
+    Z₁ = identity.(Z₁)
+    Z = identity.(Z)
+
     # TRANSFORMATIONS ---------------------------
     σ_R₁ = exp(σ_R₁_prior.mean + σ_R₁_prior.sd * σ_R₁_non_centered)
     σ_Rₜ = exp(σ_Rₜ_prior.mean + σ_Rₜ_prior.sd * σ_Rₜ_non_centered)
     log_R₁ = log_R₁_prior.mean + log_R₁_prior.sd * log_R₁_non_centered
     log_R₁_prime = log_R₁_prime_prior.mean + log_R₁_prime_prior.sd * slope₁_non_centered
+
+    # INITIAL STATE -----------------------------
     μ₁ = [log_R₁_prime, log_R₁]
+
     L₁ = [
         σ_R₁          zero(σ_R₁)
         σ_R₁^3 / 2    σ_R₁^3 / (2 * sqrt(3))
     ]
+
     z₁ = μ₁ + L₁ * Z₁
+
+    # IBM INNOVATIONS ---------------------------
     L = [
         σ_Rₜ          zero(σ_Rₜ)
         σ_Rₜ^3 / 2    σ_Rₜ^3 / (2 * sqrt(3))
     ]
+
     ε = L * Z
 
     # IBM RECURSION -----------------------------
@@ -179,7 +193,9 @@ end
         log_Rₜ_prime[t] = log_Rₜ_prime[t - 1] + ε1
         log_Rₜ[t] = log_Rₜ[t - 1] + σ_Rₜ^2 * log_Rₜ_prime[t - 1] + ε2
     end
+
     Rₜ = exp.(log_Rₜ)
+
     return (
         Rₜ = Rₜ,
         timebreaks = timebreaks,
