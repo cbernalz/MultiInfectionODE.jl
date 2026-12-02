@@ -44,7 +44,7 @@ A random walk prior model for Rₜ, where the log of Rₜ follows a random walk 
         Rₜ = Rₜ,
         timebreaks = timebreaks,
         params = (
-            σ_Rₜ = σ_Rₜ,
+            σ_Rₜ = σ_Rₜ
         )
     )
 end
