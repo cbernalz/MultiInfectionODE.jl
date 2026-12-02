@@ -40,7 +40,9 @@ function MultiInfectionODE_fit_generate(
     σ_ww_prior = (mean = log(0.1), sd = 0.25),
     ρ_prior = (mean = log(1), sd = 0.025);
     n_samples::Int64 = 500, n_chains::Int64 = 1,
-    n_discard_initial::Int64 = 0, seed::Int64 = 2024,
+    n_discard_initial::Int64 = 0, n_thinning::Int64 = 1, 
+    proposal_sd::Float64 = 0.1,
+    seed::Int64 = 2024,
     init_params = nothing,
     forecast::Bool = false, forecast_days::Int64 = 14
 )
@@ -117,7 +119,6 @@ function MultiInfectionODE_fit_generate(
     Random.seed!(seed)
     # Identify stochastic variables
     parameter_names = collect(keys(rand(Dict, my_model_fit)))
-    proposal_sd = 0.1
     sampler = Gibbs(
         (p => MH(reshape([proposal_sd^2], 1, 1)) for p in parameter_names)...
     )
@@ -130,7 +131,8 @@ function MultiInfectionODE_fit_generate(
                 MCMCThreads(),
                 n_samples,
                 n_chains;
-                discard_initial = n_discard_initial
+                discard_initial = n_discard_initial,
+                thinning = n_thinning
             )
         else
             samples = sample(
@@ -140,6 +142,7 @@ function MultiInfectionODE_fit_generate(
                 n_samples,
                 n_chains;
                 discard_initial = n_discard_initial,
+                thinning = n_thinning,
                 init_params = init_params
             )
         end
