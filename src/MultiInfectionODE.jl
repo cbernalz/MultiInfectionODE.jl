@@ -4,11 +4,12 @@ module MultiInfectionODE
 using Random
 using Distributions
 using Turing
+using MCMCChains
+using Statistics
 using DynamicPPL: to_submodel
 using StatsBase
 using LineSearches
 using AxisArrays
-using MCMCChains
 using Optim
 using LinearAlgebra
 using CSV
@@ -35,5 +36,6 @@ export Rₜ_rw_prior_model
 export Rₜ_ibm_prior_model
 export Rₜ_ibm_prior_model_loop
 export ChainsCustomIndex
+export get_gibbs_parameter_map, get_acceptance_rate
 
 end

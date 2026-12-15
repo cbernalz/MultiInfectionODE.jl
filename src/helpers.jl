@@ -56,3 +56,89 @@ function wastewater_mean(sol_array, init_compartment_module)
 
     return vec(sum(s .* shedding_states, dims = 1))
 end
+
+function get_gibbs_parameter_map(sampler)
+
+    blocks = sampler.varnames
+    prefixes = map(blocks) do vns
+        join(
+            unique(map(Turing.Inference.AbstractPPL.getsym, vns)),
+            "_"
+        )
+    end
+    parameter_map = Dict{String, String}()
+    for (i, (prefix, vns)) in enumerate(zip(prefixes, blocks))
+
+        diagnostic_name = count(==(prefix), prefixes) > 1 ?
+            "$(prefix)_$(i)" : prefix
+
+        parameter_map[diagnostic_name] = join(string.(vns), ", ")
+
+    end
+    return parameter_map
+end
+
+function get_acceptance_rate(chain::Chains, sampler = nothing)
+
+    internals = names(chain, :internals)
+    flags = (:acceptance_rate, :is_accept, :accepted)
+    function mean_stat(p)
+        vals = collect(skipmissing(
+            vec(Array(chain[:, [p], :].value))
+        ))
+        return isempty(vals) ? missing : mean(vals)
+    end
+
+    # GLOBAL ACCEPTANCE STATISTICS -----------------
+    for flag in flags
+        if flag in internals
+            rate = mean_stat(flag)
+
+            if !ismissing(rate)
+                return rate
+            end
+        end
+    end
+
+    # GIBBS PARAMETER MAPPING ----------------------
+    parameter_map = if sampler isa Turing.Inference.Gibbs
+        get_gibbs_parameter_map(sampler)
+    else
+        Dict{String, String}()
+    end
+
+    # COMPONENT-SPECIFIC ACCEPTANCE STATISTICS -----
+    df = DataFrame(
+        parameter = String[],
+        acceptance_rate = Float64[],
+        statistic = Symbol[],
+        diagnostic_name = String[]
+    )
+
+    for flag in flags
+        suffix = "_$(flag)"
+        for p in internals
+            name = string(p)
+            endswith(name, suffix) || continue
+            diagnostic_name = chop(name; tail = length(suffix))
+            diagnostic_name in df.diagnostic_name && continue
+            rate = mean_stat(p)
+            if !ismissing(rate)
+                parameter = get(
+                    parameter_map,
+                    diagnostic_name,
+                    diagnostic_name
+                )
+                push!(df, (
+                    parameter,
+                    rate,
+                    flag,
+                    diagnostic_name
+                ))
+            end
+        end
+    end
+
+    return isempty(df) ? missing : df
+
+end

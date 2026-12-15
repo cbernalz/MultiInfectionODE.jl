@@ -52,7 +52,7 @@ function likelihood_helper(
             η = η
         )
 
-        sol = solve(prob, Tsit5(); verbose = false)
+        sol = solve(prob, Tsit5(); verbose = DEVerbosity(SciMLLogging.None()))
 
         if sol.retcode != ReturnCode.Success
             @warn "ODE solver failed." retcode = sol.retcode

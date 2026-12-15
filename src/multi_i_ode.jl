@@ -91,11 +91,33 @@ function setup_multi_i_ode_problem(;
         init_compartment_module.compartment₁.R
     )
 
+    # NUMERIC TYPE PROMOTION --------------------
+    T = promote_type(typeof(γ), typeof(ν))
+
+    for x in αs
+        T = promote_type(T, typeof(x))
+    end
+
+    for x in νs
+        T = promote_type(T, typeof(x))
+    end
+
+    for x in ηs
+        T = promote_type(T, typeof(x))
+    end
+
+    for x in u0
+        T = promote_type(T, typeof(x))
+    end
+
+    # Convert initial conditions and parameters
+    u0 = Vector{T}(u0)
+
     p = (
-        αs = αs,
-        γ = γ,
-        νs = νs,
-        ηs = ηs,
+        αs = Vector{T}(αs),
+        γ = convert(T, γ),
+        νs = Vector{T}(νs),
+        ηs = Vector{T}(ηs),
         param_change_times = Rₜ_module.timebreaks
     )
 

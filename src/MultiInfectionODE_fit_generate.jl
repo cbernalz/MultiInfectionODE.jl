@@ -39,9 +39,10 @@ function MultiInfectionODE_fit_generate(
     η_prior = (mean = log(2/18), sd = 0.25),
     σ_ww_prior = (mean = log(0.1), sd = 0.25),
     ρ_prior = (mean = log(1), sd = 0.025);
-    n_samples::Int64 = 500, n_chains::Int64 = 1,
-    n_discard_initial::Int64 = 0, n_thinning::Int64 = 1, 
+    sampler = nothing,
     proposal_sd::Float64 = 0.1,
+    n_samples::Int64 = 500, n_chains::Int64 = 1,
+    n_discard_initial::Int64 = 0,
     seed::Int64 = 2024,
     init_params = nothing,
     forecast::Bool = false, forecast_days::Int64 = 14
@@ -117,11 +118,17 @@ function MultiInfectionODE_fit_generate(
     ## Posterior Sampling ------------------------------
     println("Sampling from posterior...")
     Random.seed!(seed)
-    # Identify stochastic variables
-    parameter_names = collect(keys(rand(Dict, my_model_fit)))
-    sampler = Gibbs(
-        (p => MH(reshape([proposal_sd^2], 1, 1)) for p in parameter_names)...
-    )
+    # Default Sampler used if no sampler is provided
+    if sampler === nothing
+        println("No sampler provided. Using default MH within Gibbs sampler.")
+        println("Proposals will use a random walk with proposal standard deviation: $proposal_sd.")
+        parameter_names = collect(keys(rand(my_model_fit)))
+        sampler = Gibbs(
+            (p => MH(reshape([proposal_sd^2], 1, 1)) for p in parameter_names)...
+        )
+    else
+        println("Using provided sampler.  Input proposal_sd will be ignored.")
+    end
 
     timing[:posterior_sampling] = @elapsed begin
         if init_params === nothing
@@ -132,7 +139,7 @@ function MultiInfectionODE_fit_generate(
                 n_samples,
                 n_chains;
                 discard_initial = n_discard_initial,
-                thinning = n_thinning
+                chain_type = MCMCChains.Chains
             )
         else
             samples = sample(
@@ -142,12 +149,12 @@ function MultiInfectionODE_fit_generate(
                 n_samples,
                 n_chains;
                 discard_initial = n_discard_initial,
-                thinning = n_thinning,
-                init_params = init_params
+                init_params = init_params,
+                chain_type = MCMCChains.Chains
             )
         end
     end
-
+    acceptance_rate = get_acceptance_rate(samples, sampler)
     posterior_samples_df = DataFrame(samples)
     println("Posterior sampling complete.")
 
@@ -186,7 +193,8 @@ function MultiInfectionODE_fit_generate(
             Prior(),
             MCMCThreads(),
             400,
-            1
+            1;
+            chain_type = MCMCChains.Chains
         )
     end
 
@@ -231,7 +239,9 @@ function MultiInfectionODE_fit_generate(
         prior_generated_quantities = prior_gq_augmented,
         prior_samples = prior_samples_df,
 
-        timing = (; timing...)
+        timing = (; timing...),
+
+        acceptance_rate = acceptance_rate
     )
 
 end

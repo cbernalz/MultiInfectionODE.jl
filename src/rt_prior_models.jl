@@ -28,16 +28,34 @@ A random walk prior model for Rₜ, where the log of Rₜ follows a random walk 
         Rₜ_params_non_centered[j] ~ Normal()
     end
 
-    # Convert to concrete numeric array
-    Rₜ_params_non_centered = identity.(Rₜ_params_non_centered)
+    # NUMERIC TYPE PROMOTION --------------------
+    T = typeof(first(Rₜ_params_non_centered))
+
+    for x in Rₜ_params_non_centered
+        T = promote_type(T, typeof(x))
+    end
+
+    Rₜ_params_non_centered = Vector{T}(Rₜ_params_non_centered)
 
     # TRANSFORMATIONS ---------------------------
     σ_Rₜ_non_centered = Rₜ_params_non_centered[1]
     Rₜ_init_non_centered = Rₜ_params_non_centered[2]
     Rₜ_steps_non_centered = Rₜ_params_non_centered[3:end]
-    R₁ = exp(log_R₁_prior.mean + log_R₁_prior.sd * Rₜ_init_non_centered)
-    σ_Rₜ = exp(σ_Rₜ_prior.mean + σ_Rₜ_prior.sd * σ_Rₜ_non_centered)
-    Rₜ_no_init = exp.(log(R₁) .+ cumsum(Rₜ_steps_non_centered) * σ_Rₜ)
+
+    R₁ = exp(
+        log_R₁_prior.mean +
+        log_R₁_prior.sd * Rₜ_init_non_centered
+    )
+
+    σ_Rₜ = exp(
+        σ_Rₜ_prior.mean +
+        σ_Rₜ_prior.sd * σ_Rₜ_non_centered
+    )
+
+    Rₜ_no_init = exp.(
+        log(R₁) .+ cumsum(Rₜ_steps_non_centered) * σ_Rₜ
+    )
+
     Rₜ = vcat(R₁, Rₜ_no_init)
 
     return (
@@ -153,14 +171,34 @@ end
     end
 
     # Convert to concrete numeric arrays
-    Z₁ = identity.(Z₁)
-    Z = identity.(Z)
+    #Z₁ = identity.(Z₁)
+    #Z = identity.(Z)
 
     # TRANSFORMATIONS ---------------------------
     σ_R₁ = exp(σ_R₁_prior.mean + σ_R₁_prior.sd * σ_R₁_non_centered)
     σ_Rₜ = exp(σ_Rₜ_prior.mean + σ_Rₜ_prior.sd * σ_Rₜ_non_centered)
     log_R₁ = log_R₁_prior.mean + log_R₁_prior.sd * log_R₁_non_centered
     log_R₁_prime = log_R₁_prime_prior.mean + log_R₁_prime_prior.sd * slope₁_non_centered
+
+    # Determine common numeric type across sampled quantities
+    T = promote_type(
+        typeof(σ_R₁),
+        typeof(σ_Rₜ),
+        typeof(log_R₁),
+        typeof(log_R₁_prime)
+    )
+
+    for z in Z₁
+        T = promote_type(T, typeof(z))
+    end
+
+    for z in Z
+        T = promote_type(T, typeof(z))
+    end
+
+    # Convert to concrete numeric arrays
+    Z₁ = Vector{T}(Z₁)
+    Z = Matrix{T}(Z)
 
     # INITIAL STATE -----------------------------
     μ₁ = [log_R₁_prime, log_R₁]
@@ -181,8 +219,8 @@ end
     ε = L * Z
 
     # IBM RECURSION -----------------------------
-    log_Rₜ_prime = Vector{typeof(log_R₁)}(undef, n_timebreaks)
-    log_Rₜ = Vector{typeof(log_R₁)}(undef, n_timebreaks)
+    log_Rₜ_prime = Vector{T}(undef, n_timebreaks)
+    log_Rₜ = Vector{T}(undef, n_timebreaks)
 
     log_Rₜ_prime[1] = z₁[1]
     log_Rₜ[1] = z₁[2]
