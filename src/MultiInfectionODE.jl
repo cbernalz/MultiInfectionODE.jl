@@ -16,6 +16,7 @@ using CSV
 using DataFrames
 using ForwardDiff
 using OrdinaryDiffEq
+import SciMLLogging
 
 # include
 include("multi_i_ode.jl")

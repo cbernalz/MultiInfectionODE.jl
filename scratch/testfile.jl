@@ -212,7 +212,7 @@ println("\nStarting MultiInfectionODE fit...")
 println("Rt prior: $RT_PRIOR")
 println("Rt knots: $rt_knots")
 
-Random.seed!(RANDOM_SEED)
+#Random.seed!(RANDOM_SEED)
 
 elapsed = @elapsed begin
 
