@@ -34,7 +34,6 @@ export MultiInfectionODE_fit_generate
 export exp_init_compartment_prior_model, custom_init_compartment_prior_model
 export Rₜ_rw_prior_model
 export Rₜ_ibm_prior_model
-export Rₜ_ibm_prior_model_loop
 export ChainsCustomIndex
 export get_gibbs_parameter_map, get_acceptance_rate
 

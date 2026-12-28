@@ -118,7 +118,7 @@ function make_rt_prior(priors, knots, mode)
             σ_Rₜ_prior=priors[:σ_Rₜ_prior],
         )
     elseif mode == :ibm
-        return MultiInfectionODE.Rₜ_ibm_prior_model_loop(
+        return MultiInfectionODE.Rₜ_ibm_prior_model(
             knots;
             log_R₁_prior=priors[:log_R₁_prior],
             σ_R₁_prior=priors[:σ_R₁_prior],
